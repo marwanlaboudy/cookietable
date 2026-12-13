@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 const COOKIE_PRICE = 80;
 const BROWNIE_PRICE = 100;
+const DEFAULT_SHEETS_WEBHOOK_URL =
+  "https://script.google.com/macros/s/AKfycbznN6ZnbQdq_9iISnheCZc4N1zTUbPm65CfXq1viPimXScc3UoDY9HOBysvx8iUnNE9Bw/exec";
 
 interface OrderRequestBody {
   cookiesQty?: number;
@@ -25,7 +27,7 @@ export async function POST(request: NextRequest) {
     const targetWebhookUrl =
       process.env.GOOGLE_SHEETS_WEBHOOK_URL?.trim() ||
       body.webhookUrl?.trim() ||
-      "";
+      DEFAULT_SHEETS_WEBHOOK_URL;
 
     if (!targetWebhookUrl) {
       return NextResponse.json(
