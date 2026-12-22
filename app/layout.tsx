@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Cookie Table Cashier",
-  description: "Cashier POS for Cookies & Brownies with Google Sheets order logging",
+  description: "Cashier POS for Cookies, Brownie & Hot Chocolate with Google Sheets order logging",
 };
 
 export default function RootLayout({

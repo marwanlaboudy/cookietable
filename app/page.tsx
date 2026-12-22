@@ -14,24 +14,44 @@ import {
   X,
   Copy,
 } from "lucide-react";
+import {
+  PRODUCTS,
+  ProductId,
+  Quantities,
+  createEmptyQuantities,
+} from "@/lib/products";
 
-const COOKIE_PRICE = 80;
-const BROWNIE_PRICE = 100;
 const WEBHOOK_STORAGE_KEY = "cookietable_sheets_webhook_url";
 
 const APPS_SCRIPT_CODE = `function doPost(e) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
   var data = JSON.parse(e.postData.contents);
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(["Timestamp", "Items", "Cookies Qty", "Brownies Qty", "Cookies Total", "Brownies Total", "Total Price"]);
+    sheet.appendRow([
+      "Timestamp",
+      "Items",
+      "Normal Cookie Qty",
+      "Kinder Cookie Qty",
+      "Brownie Qty",
+      "Hot Chocolate Qty",
+      "Normal Cookie Total",
+      "Kinder Cookie Total",
+      "Brownie Total",
+      "Hot Chocolate Total",
+      "Total Price"
+    ]);
   }
   sheet.appendRow([
     data.timestamp,
     data.items,
-    data.cookiesQty,
-    data.browniesQty,
-    data.cookiesTotal,
-    data.browniesTotal,
+    data.normalCookieQty,
+    data.kinderCookieQty,
+    data.brownieQty,
+    data.hotChocolateQty,
+    data.normalCookieTotal,
+    data.kinderCookieTotal,
+    data.brownieTotal,
+    data.hotChocolateTotal,
     data.totalPrice
   ]);
   return ContentService.createTextOutput(JSON.stringify({ status: "ok" }))
@@ -41,16 +61,11 @@ const APPS_SCRIPT_CODE = `function doPost(e) {
 interface OrderRecord {
   timestamp: string;
   items: string;
-  cookiesQty: number;
-  browniesQty: number;
-  cookiesTotal: number;
-  browniesTotal: number;
   totalPrice: number;
 }
 
 export default function CashierPage() {
-  const [cookiesQty, setCookiesQty] = useState<number>(0);
-  const [browniesQty, setBrowniesQty] = useState<number>(0);
+  const [quantities, setQuantities] = useState<Quantities>(createEmptyQuantities);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";
@@ -66,30 +81,30 @@ export default function CashierPage() {
     if (saved) setWebhookUrl(saved);
   }, []);
 
-  const cookiesSelected = cookiesQty > 0;
-  const browniesSelected = browniesQty > 0;
-  const cookiesSubtotal = cookiesQty * COOKIE_PRICE;
-  const browniesSubtotal = browniesQty * BROWNIE_PRICE;
-  const totalPrice = cookiesSubtotal + browniesSubtotal;
-  const totalItems = cookiesQty + browniesQty;
+  const totalItems = PRODUCTS.reduce(
+    (sum, product) => sum + quantities[product.id],
+    0
+  );
+  const totalPrice = PRODUCTS.reduce(
+    (sum, product) => sum + quantities[product.id] * product.price,
+    0
+  );
 
-  const toggleProduct = (product: "cookies" | "brownies") => {
+  const toggleProduct = (productId: ProductId) => {
     setStatusMessage(null);
-    if (product === "cookies") {
-      setCookiesQty((prev) => (prev > 0 ? 0 : 1));
-    } else {
-      setBrowniesQty((prev) => (prev > 0 ? 0 : 1));
-    }
+    setQuantities((prev) => ({
+      ...prev,
+      [productId]: prev[productId] > 0 ? 0 : 1,
+    }));
   };
 
-  const updateQty = (product: "cookies" | "brownies", next: number) => {
+  const updateQty = (productId: ProductId, next: number) => {
     setStatusMessage(null);
-    const clamped = Math.max(0, Math.floor(next));
-    if (product === "cookies") {
-      setCookiesQty(clamped);
-    } else {
-      setBrowniesQty(clamped);
-    }
+    const clamped = Number.isFinite(next) ? Math.max(0, Math.floor(next)) : 0;
+    setQuantities((prev) => ({
+      ...prev,
+      [productId]: clamped,
+    }));
   };
 
   const handleSaveWebhook = () => {
@@ -122,8 +137,7 @@ export default function CashierPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          cookiesQty,
-          browniesQty,
+          quantities,
           webhookUrl: webhookUrl.trim() || undefined,
         }),
       });
@@ -142,8 +156,7 @@ export default function CashierPage() {
       }
 
       setRecentOrders((prev) => [data.order, ...prev].slice(0, 10));
-      setCookiesQty(0);
-      setBrowniesQty(0);
+      setQuantities(createEmptyQuantities());
       setStatusMessage({
         type: "success",
         text: `Order saved to Google Sheets! (${data.order.items} — ${data.order.totalPrice})`,
@@ -159,20 +172,20 @@ export default function CashierPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#faf6f1] text-[#2c1e16] px-4 py-8 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-[#faf6f1] text-[#2c1e16] px-3 pt-4 pb-28 sm:px-6 sm:py-8 lg:px-8 lg:pb-8">
       <div className="mx-auto max-w-4xl">
         {/* Header */}
-        <header className="mb-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#3d261a] text-[#f5d0a9] shadow-sm">
-              <Cookie className="h-6 w-6" />
+        <header className="mb-4 flex items-center justify-between gap-3 sm:mb-8 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#3d261a] text-[#f5d0a9] shadow-sm sm:h-12 sm:w-12 sm:rounded-2xl">
+              <Cookie className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            <div className="min-w-0">
+              <h1 className="truncate text-lg font-bold tracking-tight sm:text-3xl">
                 Cookie Table Cashier
               </h1>
-              <p className="text-sm text-[#6e5546]">
-                Select Cookies, Brownies, or both — orders log straight to Google Sheets
+              <p className="hidden text-sm text-[#6e5546] sm:block">
+                Select Cookies, Brownie, or Hot Chocolate — orders log straight to Google Sheets
               </p>
             </div>
           </div>
@@ -180,7 +193,7 @@ export default function CashierPage() {
           <button
             type="button"
             onClick={() => setShowSettings(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#dfd2c3] bg-white px-3.5 py-2.5 text-sm font-medium text-[#3d261a] shadow-sm transition hover:bg-[#f5ede3]"
+            className="inline-flex shrink-0 touch-manipulation items-center gap-2 rounded-xl border border-[#dfd2c3] bg-white px-3 py-2 text-sm font-medium text-[#3d261a] shadow-sm transition hover:bg-[#f5ede3] sm:px-3.5 sm:py-2.5"
             aria-label="Google Sheets Settings"
           >
             <Settings className="h-4 w-4" />
@@ -212,177 +225,121 @@ export default function CashierPage() {
 
         <div className="grid gap-6 lg:grid-cols-5">
           {/* Left: Product Selection & Quantities */}
-          <section className="space-y-4 lg:col-span-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#7c6152]">
+          <section className="space-y-3 sm:space-y-4 lg:col-span-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#7c6152] sm:text-sm">
               1. Choose Items & Quantity
             </h2>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              {/* Cookies Card / Button */}
-              <div
-                className={`rounded-3xl border-2 p-5 transition-all ${
-                  cookiesSelected
-                    ? "border-[#b45309] bg-white shadow-md"
-                    : "border-[#e5d8c8] bg-white/80 hover:border-[#cbb69e]"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => toggleProduct("cookies")}
-                  aria-pressed={cookiesSelected}
-                  className="flex w-full items-start justify-between text-left"
-                >
-                  <div>
-                    <div className="inline-flex items-center gap-2">
-                      <span className="text-2xl" aria-hidden="true">
-                        🍪
-                      </span>
-                      <span className="text-xl font-bold">Cookies</span>
-                    </div>
-                    <p className="mt-1 text-sm font-semibold text-[#b45309]">
-                      {COOKIE_PRICE} each
-                    </p>
-                  </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+              {PRODUCTS.map((product) => {
+                const qty = quantities[product.id];
+                const isSelected = qty > 0;
 
-                  <span
-                    className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
-                      cookiesSelected
-                        ? "border-[#b45309] bg-[#b45309] text-white"
-                        : "border-[#d4c3b0] bg-[#faf6f1] text-transparent"
+                return (
+                  <div
+                    key={product.id}
+                    className={`rounded-2xl border-2 p-3 transition-all sm:rounded-3xl sm:p-5 ${
+                      isSelected
+                        ? "bg-white shadow-md"
+                        : "border-[#e5d8c8] bg-white/80 hover:border-[#cbb69e]"
                     }`}
-                  >
-                    <Check className="h-4 w-4" />
-                  </span>
-                </button>
-
-                <div className="mt-5 flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => updateQty("cookies", cookiesQty - 1)}
-                    disabled={cookiesQty === 0}
-                    aria-label="Decrease cookies quantity"
-                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e0d2c2] bg-[#faf6f1] text-[#3d261a] transition hover:bg-[#efe4d6] disabled:opacity-40"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-
-                  <input
-                    type="number"
-                    min={0}
-                    value={cookiesQty}
-                    onChange={(e) =>
-                      updateQty("cookies", parseInt(e.target.value || "0", 10))
+                    style={
+                      isSelected ? { borderColor: product.accentColor } : undefined
                     }
-                    aria-label="Cookies quantity"
-                    className="h-11 w-20 rounded-xl border border-[#e0d2c2] bg-white text-center text-lg font-bold focus:border-[#b45309] focus:outline-none"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => updateQty("cookies", cookiesQty + 1)}
-                    aria-label="Increase cookies quantity"
-                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#3d261a] text-white transition hover:bg-[#533525]"
                   >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="mt-3 flex gap-2">
-                  {[1, 2, 5].map((amount) => (
                     <button
-                      key={amount}
                       type="button"
-                      onClick={() => updateQty("cookies", cookiesQty + amount)}
-                      className="flex-1 rounded-lg bg-[#f5ede3] py-1.5 text-xs font-semibold text-[#5b3f2f] transition hover:bg-[#eadbc9]"
+                      onClick={() => toggleProduct(product.id)}
+                      aria-pressed={isSelected}
+                      className="flex w-full touch-manipulation items-start justify-between gap-1 text-left"
                     >
-                      +{amount}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 sm:gap-2">
+                          <span className="text-xl sm:text-2xl" aria-hidden="true">
+                            {product.emoji}
+                          </span>
+                          <span className="text-sm font-bold leading-tight sm:text-xl">
+                            {product.name}
+                          </span>
+                        </div>
+                        <p
+                          className="mt-1 text-xs font-semibold sm:text-sm"
+                          style={{ color: product.accentColor }}
+                        >
+                          {product.price} each
+                        </p>
+                      </div>
 
-              {/* Brownies Card / Button */}
-              <div
-                className={`rounded-3xl border-2 p-5 transition-all ${
-                  browniesSelected
-                    ? "border-[#3d261a] bg-white shadow-md"
-                    : "border-[#e5d8c8] bg-white/80 hover:border-[#cbb69e]"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => toggleProduct("brownies")}
-                  aria-pressed={browniesSelected}
-                  className="flex w-full items-start justify-between text-left"
-                >
-                  <div>
-                    <div className="inline-flex items-center gap-2">
-                      <span className="text-2xl" aria-hidden="true">
-                        🍫
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition sm:h-7 sm:w-7 ${
+                          isSelected
+                            ? "text-white"
+                            : "border-[#d4c3b0] bg-[#faf6f1] text-transparent"
+                        }`}
+                        style={
+                          isSelected
+                            ? {
+                                borderColor: product.accentColor,
+                                backgroundColor: product.accentColor,
+                              }
+                            : undefined
+                        }
+                      >
+                        <Check className="h-3 w-3 sm:h-4 sm:w-4" />
                       </span>
-                      <span className="text-xl font-bold">Brownies</span>
-                    </div>
-                    <p className="mt-1 text-sm font-semibold text-[#6b3e26]">
-                      {BROWNIE_PRICE} each
-                    </p>
-                  </div>
-
-                  <span
-                    className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
-                      browniesSelected
-                        ? "border-[#3d261a] bg-[#3d261a] text-white"
-                        : "border-[#d4c3b0] bg-[#faf6f1] text-transparent"
-                    }`}
-                  >
-                    <Check className="h-4 w-4" />
-                  </span>
-                </button>
-
-                <div className="mt-5 flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => updateQty("brownies", browniesQty - 1)}
-                    disabled={browniesQty === 0}
-                    aria-label="Decrease brownies quantity"
-                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e0d2c2] bg-[#faf6f1] text-[#3d261a] transition hover:bg-[#efe4d6] disabled:opacity-40"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-
-                  <input
-                    type="number"
-                    min={0}
-                    value={browniesQty}
-                    onChange={(e) =>
-                      updateQty("brownies", parseInt(e.target.value || "0", 10))
-                    }
-                    aria-label="Brownies quantity"
-                    className="h-11 w-20 rounded-xl border border-[#e0d2c2] bg-white text-center text-lg font-bold focus:border-[#3d261a] focus:outline-none"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => updateQty("brownies", browniesQty + 1)}
-                    aria-label="Increase brownies quantity"
-                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#3d261a] text-white transition hover:bg-[#533525]"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="mt-3 flex gap-2">
-                  {[1, 2, 5].map((amount) => (
-                    <button
-                      key={amount}
-                      type="button"
-                      onClick={() => updateQty("brownies", browniesQty + amount)}
-                      className="flex-1 rounded-lg bg-[#f5ede3] py-1.5 text-xs font-semibold text-[#5b3f2f] transition hover:bg-[#eadbc9]"
-                    >
-                      +{amount}
                     </button>
-                  ))}
-                </div>
-              </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-1.5 sm:mt-5 sm:gap-2">
+                      <button
+                        type="button"
+                        onClick={() => updateQty(product.id, qty - 1)}
+                        disabled={qty === 0}
+                        aria-label={`Decrease ${product.name} quantity`}
+                        className="flex h-9 w-9 shrink-0 touch-manipulation items-center justify-center rounded-xl border border-[#e0d2c2] bg-[#faf6f1] text-[#3d261a] transition hover:bg-[#efe4d6] disabled:opacity-40 sm:h-11 sm:w-11"
+                      >
+                        <Minus className="h-4 w-4" />
+                      </button>
+
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        value={qty}
+                        onChange={(e) =>
+                          updateQty(
+                            product.id,
+                            parseInt(e.target.value || "0", 10)
+                          )
+                        }
+                        aria-label={`${product.name} quantity`}
+                        className="h-9 w-full min-w-0 max-w-16 rounded-xl border border-[#e0d2c2] bg-white text-center text-base font-bold focus:border-[#b45309] focus:outline-none sm:h-11 sm:max-w-20 sm:text-lg"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => updateQty(product.id, qty + 1)}
+                        aria-label={`Increase ${product.name} quantity`}
+                        className="flex h-9 w-9 shrink-0 touch-manipulation items-center justify-center rounded-xl bg-[#3d261a] text-white transition hover:bg-[#533525] sm:h-11 sm:w-11"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="mt-3 hidden gap-2 sm:flex">
+                      {[1, 2, 5].map((amount) => (
+                        <button
+                          key={amount}
+                          type="button"
+                          onClick={() => updateQty(product.id, qty + amount)}
+                          className="flex-1 touch-manipulation rounded-lg bg-[#f5ede3] py-1.5 text-xs font-semibold text-[#5b3f2f] transition hover:bg-[#eadbc9]"
+                        >
+                          +{amount}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
 
@@ -398,8 +355,7 @@ export default function CashierPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setCookiesQty(0);
-                      setBrowniesQty(0);
+                      setQuantities(createEmptyQuantities());
                       setStatusMessage(null);
                     }}
                     className="inline-flex items-center gap-1 text-xs font-medium text-[#8c7060] hover:text-red-600"
@@ -413,33 +369,29 @@ export default function CashierPage() {
               <div className="my-5 space-y-3 text-sm">
                 {totalItems === 0 ? (
                   <p className="py-4 text-center text-[#8c7060]">
-                    Tap Cookies or Brownies to start an order.
+                    Tap an item to start an order.
                   </p>
                 ) : (
-                  <>
-                    {cookiesQty > 0 && (
-                      <div className="flex items-center justify-between">
-                        <span>
-                          Cookies{" "}
-                          <span className="text-[#7c6152]">
-                            ({COOKIE_PRICE} × {cookiesQty})
+                  PRODUCTS.filter((product) => quantities[product.id] > 0).map(
+                    (product) => {
+                      const qty = quantities[product.id];
+                      const subtotal = qty * product.price;
+                      return (
+                        <div
+                          key={product.id}
+                          className="flex items-center justify-between"
+                        >
+                          <span>
+                            {product.name}{" "}
+                            <span className="text-[#7c6152]">
+                              ({product.price} × {qty})
+                            </span>
                           </span>
-                        </span>
-                        <span className="font-semibold">{cookiesSubtotal}</span>
-                      </div>
-                    )}
-                    {browniesQty > 0 && (
-                      <div className="flex items-center justify-between">
-                        <span>
-                          Brownies{" "}
-                          <span className="text-[#7c6152]">
-                            ({BROWNIE_PRICE} × {browniesQty})
-                          </span>
-                        </span>
-                        <span className="font-semibold">{browniesSubtotal}</span>
-                      </div>
-                    )}
-                  </>
+                          <span className="font-semibold">{subtotal}</span>
+                        </div>
+                      );
+                    }
+                  )
                 )}
               </div>
 
@@ -514,6 +466,45 @@ export default function CashierPage() {
             </div>
           </section>
         )}
+      </div>
+
+      {/* Mobile Sticky Bottom Order Bar */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#e5d8c8] bg-white/95 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div>
+              <p className="text-xs font-medium text-[#7c6152]">
+                Total ({totalItems} {totalItems === 1 ? "item" : "items"})
+              </p>
+              <p className="text-2xl font-extrabold leading-none text-[#2c1e16]">
+                {totalPrice}
+              </p>
+            </div>
+            {totalItems > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuantities(createEmptyQuantities());
+                  setStatusMessage(null);
+                }}
+                aria-label="Clear order"
+                className="flex h-9 w-9 touch-manipulation items-center justify-center rounded-xl border border-[#e5d8c8] text-[#8c7060] hover:text-red-600"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleOrder}
+            disabled={totalItems === 0 || isSubmitting}
+            className="flex flex-1 max-w-48 touch-manipulation items-center justify-center gap-2 rounded-2xl bg-[#b45309] px-5 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-[#92400e] disabled:cursor-not-allowed disabled:bg-[#d8c8b6]"
+          >
+            <ShoppingBag className="h-5 w-5" />
+            {isSubmitting ? "Sending..." : "Order"}
+          </button>
+        </div>
       </div>
 
       {/* Google Sheets Settings Modal */}

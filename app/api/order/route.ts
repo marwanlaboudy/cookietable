@@ -1,32 +1,58 @@
 import { NextRequest, NextResponse } from "next/server";
+import { PRODUCTS, ProductId } from "@/lib/products";
 
-const COOKIE_PRICE = 80;
-const BROWNIE_PRICE = 100;
 const DEFAULT_SHEETS_WEBHOOK_URL =
   "https://script.google.com/macros/s/AKfycbznN6ZnbQdq_9iISnheCZc4N1zTUbPm65CfXq1viPimXScc3UoDY9HOBysvx8iUnNE9Bw/exec";
 
 interface OrderRequestBody {
-  cookiesQty?: number;
-  browniesQty?: number;
+  quantities?: Partial<Record<ProductId, number>>;
   webhookUrl?: string;
+}
+
+function clampQty(value: unknown): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.floor(num));
 }
 
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as OrderRequestBody;
-    const cookiesQty = Math.max(0, Math.floor(Number(body.cookiesQty) || 0));
-    const browniesQty = Math.max(0, Math.floor(Number(body.browniesQty) || 0));
+    const rawQuantities = body.quantities ?? {};
 
-    if (cookiesQty === 0 && browniesQty === 0) {
+    const itemTotals: Record<string, number> = {};
+    const itemQtys: Record<ProductId, number> = {
+      normalCookie: 0,
+      kinderCookie: 0,
+      brownie: 0,
+      hotChocolate: 0,
+    };
+    const itemParts: string[] = [];
+    let totalPrice = 0;
+    let totalItems = 0;
+
+    for (const product of PRODUCTS) {
+      const qty = clampQty(rawQuantities[product.id]);
+      const subtotal = qty * product.price;
+      itemQtys[product.id] = qty;
+      itemTotals[product.id] = subtotal;
+      totalPrice += subtotal;
+      totalItems += qty;
+      if (qty > 0) {
+        itemParts.push(`${product.name} x${qty}`);
+      }
+    }
+
+    if (totalItems === 0) {
       return NextResponse.json(
-        { error: "Please select at least one cookie or brownie." },
+        { error: "Please select at least one item." },
         { status: 400 }
       );
     }
 
     const targetWebhookUrl =
-      process.env.GOOGLE_SHEETS_WEBHOOK_URL?.trim() ||
       body.webhookUrl?.trim() ||
+      process.env.GOOGLE_SHEETS_WEBHOOK_URL?.trim() ||
       DEFAULT_SHEETS_WEBHOOK_URL;
 
     if (!targetWebhookUrl) {
@@ -40,21 +66,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const cookiesTotal = cookiesQty * COOKIE_PRICE;
-    const browniesTotal = browniesQty * BROWNIE_PRICE;
-    const totalPrice = cookiesTotal + browniesTotal;
-
-    const itemParts: string[] = [];
-    if (cookiesQty > 0) itemParts.push(`Cookies x${cookiesQty}`);
-    if (browniesQty > 0) itemParts.push(`Brownies x${browniesQty}`);
-
     const orderPayload = {
       timestamp: new Date().toISOString(),
       items: itemParts.join(", "),
-      cookiesQty,
-      browniesQty,
-      cookiesTotal,
-      browniesTotal,
+      normalCookieQty: itemQtys.normalCookie,
+      kinderCookieQty: itemQtys.kinderCookie,
+      brownieQty: itemQtys.brownie,
+      hotChocolateQty: itemQtys.hotChocolate,
+      normalCookieTotal: itemTotals.normalCookie,
+      kinderCookieTotal: itemTotals.kinderCookie,
+      brownieTotal: itemTotals.brownie,
+      hotChocolateTotal: itemTotals.hotChocolate,
+      // Backwards-compatible fields for existing Sheets deployments
+      cookiesQty: itemQtys.normalCookie + itemQtys.kinderCookie,
+      browniesQty: itemQtys.brownie,
+      cookiesTotal: itemTotals.normalCookie + itemTotals.kinderCookie,
+      browniesTotal: itemTotals.brownie,
       totalPrice,
     };
 
