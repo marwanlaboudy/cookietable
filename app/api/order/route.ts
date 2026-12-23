@@ -26,6 +26,7 @@ export async function POST(request: NextRequest) {
       kinderCookie: 0,
       brownie: 0,
       hotChocolate: 0,
+      cookieHotChocBundle: 0,
     };
     const itemParts: string[] = [];
     let totalPrice = 0;
@@ -73,10 +74,12 @@ export async function POST(request: NextRequest) {
       kinderCookieQty: itemQtys.kinderCookie,
       brownieQty: itemQtys.brownie,
       hotChocolateQty: itemQtys.hotChocolate,
+      cookieHotChocBundleQty: itemQtys.cookieHotChocBundle,
       normalCookieTotal: itemTotals.normalCookie,
       kinderCookieTotal: itemTotals.kinderCookie,
       brownieTotal: itemTotals.brownie,
       hotChocolateTotal: itemTotals.hotChocolate,
+      cookieHotChocBundleTotal: itemTotals.cookieHotChocBundle,
       // Backwards-compatible fields for existing Sheets deployments
       cookiesQty: itemQtys.normalCookie + itemQtys.kinderCookie,
       browniesQty: itemQtys.brownie,

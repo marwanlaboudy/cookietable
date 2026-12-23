@@ -2,7 +2,8 @@ export type ProductId =
   | "normalCookie"
   | "kinderCookie"
   | "brownie"
-  | "hotChocolate";
+  | "hotChocolate"
+  | "cookieHotChocBundle";
 
 export interface Product {
   id: ProductId;
@@ -10,6 +11,7 @@ export interface Product {
   price: number;
   emoji: string;
   accentColor: string;
+  fullWidth?: boolean;
 }
 
 export const PRODUCTS: Product[] = [
@@ -41,6 +43,14 @@ export const PRODUCTS: Product[] = [
     emoji: "☕",
     accentColor: "#7c2d12",
   },
+  {
+    id: "cookieHotChocBundle",
+    name: "Cookie + Hot Chocolate",
+    price: 150,
+    emoji: "🎁",
+    accentColor: "#92400e",
+    fullWidth: true,
+  },
 ];
 
 export type Quantities = Record<ProductId, number>;
@@ -51,5 +61,6 @@ export function createEmptyQuantities(): Quantities {
     kinderCookie: 0,
     brownie: 0,
     hotChocolate: 0,
+    cookieHotChocBundle: 0,
   };
 }
