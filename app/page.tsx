@@ -34,11 +34,13 @@ const APPS_SCRIPT_CODE = `function doPost(e) {
       "Kinder Cookie Qty",
       "Brownie Qty",
       "Hot Chocolate Qty",
+      "Tiramisu Qty",
       "Bundle Qty",
       "Normal Cookie Total",
       "Kinder Cookie Total",
       "Brownie Total",
       "Hot Chocolate Total",
+      "Tiramisu Total",
       "Bundle Total",
       "Total Price"
     ]);
@@ -50,11 +52,13 @@ const APPS_SCRIPT_CODE = `function doPost(e) {
     data.kinderCookieQty,
     data.brownieQty,
     data.hotChocolateQty,
+    data.tiramisuQty,
     data.cookieHotChocBundleQty,
     data.normalCookieTotal,
     data.kinderCookieTotal,
     data.brownieTotal,
     data.hotChocolateTotal,
+    data.tiramisuTotal,
     data.cookieHotChocBundleTotal,
     data.totalPrice
   ]);
@@ -243,8 +247,6 @@ export default function CashierPage() {
                   <div
                     key={product.id}
                     className={`rounded-2xl border-2 p-3 transition-all sm:rounded-3xl sm:p-5 ${
-                      product.fullWidth ? "col-span-2" : ""
-                    } ${
                       isSelected
                         ? "bg-white shadow-md"
                         : "border-[#e5d8c8] bg-white/80 hover:border-[#cbb69e]"
