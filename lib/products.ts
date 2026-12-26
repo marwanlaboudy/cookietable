@@ -16,6 +16,20 @@ export interface Product {
 
 export const PRODUCTS: Product[] = [
   {
+    id: "cookieHotChocBundle",
+    name: "Cookie + Hot Chocolate",
+    price: 150,
+    emoji: "🎁",
+    accentColor: "#92400e",
+  },
+  {
+    id: "hotChocolate",
+    name: "Hot Chocolate",
+    price: 100,
+    emoji: "☕",
+    accentColor: "#7c2d12",
+  },
+  {
     id: "normalCookie",
     name: "Normal Cookie",
     price: 80,
@@ -37,25 +51,11 @@ export const PRODUCTS: Product[] = [
     accentColor: "#3d261a",
   },
   {
-    id: "hotChocolate",
-    name: "Hot Chocolate",
-    price: 90,
-    emoji: "☕",
-    accentColor: "#7c2d12",
-  },
-  {
     id: "tiramisu",
     name: "Tiramisu",
     price: 100,
     emoji: "🍰",
     accentColor: "#5c3a21",
-  },
-  {
-    id: "cookieHotChocBundle",
-    name: "Cookie + Hot Chocolate",
-    price: 150,
-    emoji: "🎁",
-    accentColor: "#92400e",
   },
 ];
 
